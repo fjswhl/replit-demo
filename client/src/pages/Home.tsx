@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "wouter";
 import StockSearchInput from "@/components/StockSearchInput";
 import FinancialMetricsGrid from "@/components/FinancialMetricsGrid";
 import TimeRangeSelector, { TimeRange } from "@/components/TimeRangeSelector";
@@ -8,7 +9,8 @@ import VolumeChart from "@/components/VolumeChart";
 import StockDataTable, { StockDataRow } from "@/components/StockDataTable";
 import ExportButton from "@/components/ExportButton";
 import { Card } from "@/components/ui/card";
-import { Loader2, AlertCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Loader2, AlertCircle, TrendingUp } from "lucide-react";
 import type { StockDataResponse } from "@shared/schema";
 
 export default function Home() {
@@ -83,6 +85,12 @@ export default function Home() {
               Real-time Stock Analysis powered by Yahoo Finance
             </p>
           </div>
+          <Link href="/compare">
+            <Button variant="outline" data-testid="button-compare-nav">
+              <TrendingUp className="h-4 w-4 mr-2" />
+              Compare Stocks
+            </Button>
+          </Link>
         </div>
       </header>
 

@@ -41,7 +41,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               YahooFinanceAPI.chart(symbol, {
                 period1: new Date(Date.now() - getPeriodMilliseconds(yahooPeriod)),
                 period2: new Date(),
-                interval: getIntervalForPeriod(yahooPeriod),
+                interval: getIntervalForPeriod(yahooPeriod) as any,
               }) as Promise<any>,
             ]);
 
@@ -105,7 +105,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         YahooFinanceAPI.chart(symbol, {
           period1: new Date(Date.now() - getPeriodMilliseconds(yahooPeriod)),
           period2: new Date(),
-          interval: getIntervalForPeriod(yahooPeriod),
+          interval: getIntervalForPeriod(yahooPeriod) as any,
         }) as Promise<any>,
       ]);
 

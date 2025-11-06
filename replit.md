@@ -2,7 +2,11 @@
 
 ## Overview
 
-A real-time stock analysis dashboard that provides comprehensive financial data visualization for publicly traded companies. Users can search for stock symbols, view current market data, track historical price movements, and analyze trading volumes through interactive charts and data tables. The application fetches live data from Yahoo Finance and presents it through a modern, responsive interface built with React and shadcn/ui components.
+A real-time stock analysis dashboard that provides comprehensive financial data visualization for publicly traded companies. Users can:
+- **Single Stock Analysis**: Search for stock symbols, view current market data, track historical price movements, and analyze trading volumes through interactive charts and data tables
+- **Multi-Stock Comparison**: Compare performance of up to 10 stocks side-by-side with normalized percentage change charts, allowing users to see relative performance across different time periods
+
+The application fetches live data from Yahoo Finance and presents it through a modern, responsive interface built with React and shadcn/ui components.
 
 ## User Preferences
 
@@ -15,7 +19,10 @@ Preferred communication style: Simple, everyday language.
 **Framework & Build System**
 - React 18 with TypeScript for type-safe component development
 - Vite as the build tool and development server for fast hot module replacement
-- Wouter for lightweight client-side routing (single-page application with Home and NotFound routes)
+- Wouter for lightweight client-side routing with multiple pages:
+  - `/` - Single stock analysis view (Home)
+  - `/compare` - Multi-stock comparison view
+  - `*` - 404 Not Found page
 
 **UI Component Strategy**
 - shadcn/ui component library (New York style variant) with Radix UI primitives for accessible, composable components
@@ -25,8 +32,11 @@ Preferred communication style: Simple, everyday language.
 
 **State Management**
 - TanStack Query (React Query) for server state management with automatic caching, background refetching, and request deduplication
-- Local React state (useState) for UI state like search input and time range selection
-- Query keys structured as `["/api/stock", symbol, timeRange]` for efficient cache invalidation
+- Local React state (useState) for UI state like search input, time range selection, and symbol management
+- Query key conventions:
+  - Single stock: `['/api/stock', symbol, { period: timeRange }]`
+  - Stock comparison: `['/api/compare', { symbols: 'AAPL,MSFT,...', period: timeRange }]`
+  - Array-based keys enable efficient cache invalidation by prefix or specific segments
 
 **Design System**
 - Typography: DM Sans, Geist Mono, Fira Code fonts from Google Fonts
@@ -43,10 +53,16 @@ Preferred communication style: Simple, everyday language.
 - Development features: Vite middleware integration for HMR, Replit-specific plugins for error overlays and dev banners
 
 **API Design**
-- RESTful endpoint: `GET /api/stock/:symbol?period=<timeRange>`
-- Single route handles both quote data and historical price data
+- RESTful endpoints:
+  - `GET /api/stock/:symbol?period=<timeRange>` - Single stock analysis
+  - `GET /api/compare?symbols=<comma-separated>&period=<timeRange>` - Multi-stock comparison
 - Period mapping: converts client time ranges (1D, 1W, 1M, 3M, 1Y, 5Y) to Yahoo Finance API periods
 - Interval calculation: automatically selects appropriate data granularity based on time period
+- Compare endpoint features:
+  - Accepts up to 10 stock symbols via comma-separated query parameter
+  - Fetches data in parallel for all symbols
+  - Gracefully handles individual symbol failures (filters out null results)
+  - Returns normalized data structure with current price, change %, and historical closing prices
 
 **Data Transformation**
 - Server-side data normalization: Yahoo Finance responses transformed into consistent schema

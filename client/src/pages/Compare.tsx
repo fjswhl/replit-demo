@@ -162,8 +162,8 @@ export default function Compare() {
 
           <div className="flex justify-center">
             <TimeRangeSelector
-              selectedRange={timeRange}
-              onRangeChange={setTimeRange}
+              selected={timeRange}
+              onSelect={setTimeRange}
             />
           </div>
 

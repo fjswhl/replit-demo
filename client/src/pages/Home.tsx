@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import StockSearchInput from "@/components/StockSearchInput";
 import FinancialMetricsGrid from "@/components/FinancialMetricsGrid";
 import TimeRangeSelector, { TimeRange } from "@/components/TimeRangeSelector";
@@ -6,45 +7,71 @@ import PriceChart from "@/components/PriceChart";
 import VolumeChart from "@/components/VolumeChart";
 import StockDataTable, { StockDataRow } from "@/components/StockDataTable";
 import ExportButton from "@/components/ExportButton";
+import { Card } from "@/components/ui/card";
+import { Loader2, AlertCircle } from "lucide-react";
+import type { StockDataResponse } from "@shared/schema";
 
 export default function Home() {
   const [symbol, setSymbol] = useState("");
+  const [searchedSymbol, setSearchedSymbol] = useState("");
   const [timeRange, setTimeRange] = useState<TimeRange>("1M");
-  const [hasSearched, setHasSearched] = useState(false);
+
+  const { data, isLoading, error, refetch } = useQuery<StockDataResponse>({
+    queryKey: ["/api/stock", searchedSymbol, timeRange],
+    enabled: !!searchedSymbol,
+  });
 
   const handleSearch = () => {
     if (symbol.trim()) {
-      console.log("Searching for stock:", symbol);
-      setHasSearched(true);
+      setSearchedSymbol(symbol.toUpperCase());
     }
   };
 
-  const mockPriceData = [
-    { date: "Jan 1", price: 150.25 },
-    { date: "Jan 8", price: 155.80 },
-    { date: "Jan 15", price: 148.90 },
-    { date: "Jan 22", price: 162.40 },
-    { date: "Jan 29", price: 170.15 },
-    { date: "Feb 5", price: 175.43 },
-  ];
+  const handleTimeRangeChange = (range: TimeRange) => {
+    setTimeRange(range);
+  };
 
-  const mockVolumeData = [
-    { date: "Jan 1", volume: 85000000 },
-    { date: "Jan 8", volume: 92000000 },
-    { date: "Jan 15", volume: 78000000 },
-    { date: "Jan 22", volume: 105000000 },
-    { date: "Jan 29", volume: 88000000 },
-    { date: "Feb 5", volume: 95000000 },
-  ];
+  const formatCurrency = (value: number | undefined) => {
+    if (!value) return "N/A";
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(value);
+  };
 
-  const mockTableData: StockDataRow[] = [
-    { date: "2024-02-05", open: 172.50, high: 176.20, low: 171.80, close: 175.43, volume: 95000000, adjClose: 175.43 },
-    { date: "2024-01-29", open: 168.90, high: 171.50, low: 167.20, close: 170.15, volume: 88000000, adjClose: 170.15 },
-    { date: "2024-01-22", open: 160.20, high: 164.80, low: 159.50, close: 162.40, volume: 105000000, adjClose: 162.40 },
-    { date: "2024-01-15", open: 152.30, high: 154.20, low: 147.80, close: 148.90, volume: 78000000, adjClose: 148.90 },
-    { date: "2024-01-08", open: 153.40, high: 157.60, low: 152.80, close: 155.80, volume: 92000000, adjClose: 155.80 },
-    { date: "2024-01-01", open: 148.50, high: 151.90, low: 147.30, close: 150.25, volume: 85000000, adjClose: 150.25 },
-  ];
+  const formatLargeNumber = (value: number | undefined) => {
+    if (!value) return "N/A";
+    if (value >= 1_000_000_000_000) {
+      return `$${(value / 1_000_000_000_000).toFixed(2)}T`;
+    } else if (value >= 1_000_000_000) {
+      return `$${(value / 1_000_000_000).toFixed(2)}B`;
+    } else if (value >= 1_000_000) {
+      return `$${(value / 1_000_000).toFixed(2)}M`;
+    }
+    return formatCurrency(value);
+  };
+
+  const priceData = data?.history.map((h) => ({
+    date: new Date(h.date).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+    price: h.close,
+  })) || [];
+
+  const volumeData = data?.history.map((h) => ({
+    date: new Date(h.date).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+    volume: h.volume,
+  })) || [];
+
+  const tableData: StockDataRow[] = data?.history.map((h) => ({
+    date: h.date,
+    open: h.open,
+    high: h.high,
+    low: h.low,
+    close: h.close,
+    volume: h.volume,
+    adjClose: h.adjClose,
+  })) || [];
 
   return (
     <div className="min-h-screen bg-background">
@@ -69,51 +96,76 @@ export default function Home() {
             />
           </div>
 
-          {!hasSearched ? (
+          {isLoading && (
+            <Card className="p-12">
+              <div className="flex items-center justify-center gap-3 text-muted-foreground">
+                <Loader2 className="h-6 w-6 animate-spin" />
+                <p>Loading stock data for {searchedSymbol}...</p>
+              </div>
+            </Card>
+          )}
+
+          {error && (
+            <Card className="p-6 border-destructive">
+              <div className="flex items-start gap-3">
+                <AlertCircle className="h-5 w-5 text-destructive mt-0.5" />
+                <div>
+                  <h3 className="font-semibold text-destructive">Error Loading Stock Data</h3>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    {error instanceof Error ? error.message : "Failed to fetch stock data. Please check the symbol and try again."}
+                  </p>
+                </div>
+              </div>
+            </Card>
+          )}
+
+          {!searchedSymbol && !isLoading && (
             <div className="text-center py-20">
               <p className="text-lg text-muted-foreground">
                 Enter a stock symbol to begin analyzing financial data
               </p>
             </div>
-          ) : (
+          )}
+
+          {data && !isLoading && (
             <>
               <FinancialMetricsGrid
                 currentPrice={{
                   label: "Current Price",
-                  value: "$175.43",
-                  change: 2.15,
-                  changePercent: 1.24,
+                  value: formatCurrency(data.quote.regularMarketPrice),
+                  change: data.quote.regularMarketChange,
+                  changePercent: data.quote.regularMarketChangePercent,
                 }}
                 marketCap={{
                   label: "Market Cap",
-                  value: "$2.73T",
+                  value: formatLargeNumber(data.quote.marketCap),
                 }}
                 peRatio={{
                   label: "P/E Ratio",
-                  value: "28.45",
+                  value: data.quote.trailingPE?.toFixed(2) || "N/A",
                 }}
                 fiftyTwoWeekRange={{
                   label: "52-Week Range",
-                  value: "$124.17 - $199.62",
+                  value: `${formatCurrency(data.quote.fiftyTwoWeekLow)} - ${formatCurrency(data.quote.fiftyTwoWeekHigh)}`,
                 }}
               />
 
               <div className="flex items-center justify-between flex-wrap gap-4">
                 <h2 className="text-xl font-semibold">Charts</h2>
-                <TimeRangeSelector selected={timeRange} onSelect={setTimeRange} />
+                <TimeRangeSelector selected={timeRange} onSelect={handleTimeRangeChange} />
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <PriceChart data={mockPriceData} />
-                <VolumeChart data={mockVolumeData} />
+                <PriceChart data={priceData} title={`${searchedSymbol} Price`} />
+                <VolumeChart data={volumeData} title={`${searchedSymbol} Volume`} />
               </div>
 
               <div className="flex items-center justify-between flex-wrap gap-4">
                 <h2 className="text-xl font-semibold">Historical Data</h2>
-                <ExportButton data={mockTableData} filename={`${symbol}_data.csv`} />
+                <ExportButton data={tableData} filename={`${searchedSymbol}_${timeRange}_data.csv`} />
               </div>
 
-              <StockDataTable data={mockTableData} />
+              <StockDataTable data={tableData} />
             </>
           )}
         </div>

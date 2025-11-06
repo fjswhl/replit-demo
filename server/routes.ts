@@ -3,6 +3,87 @@ import { createServer, type Server } from "http";
 import YahooFinanceAPI from "yahoo-finance2";
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  app.get("/api/compare", async (req, res) => {
+    try {
+      const symbolsParam = req.query.symbols as string;
+      const period = req.query.period as string || "1M";
+
+      if (!symbolsParam) {
+        return res.status(400).json({ error: "Symbols parameter is required" });
+      }
+
+      const symbols = symbolsParam.split(",").map(s => s.trim().toUpperCase()).filter(Boolean);
+
+      if (symbols.length === 0) {
+        return res.status(400).json({ error: "At least one symbol is required" });
+      }
+
+      if (symbols.length > 10) {
+        return res.status(400).json({ error: "Maximum 10 symbols allowed" });
+      }
+
+      const periodMap: { [key: string]: string } = {
+        "1D": "1d",
+        "1W": "5d",
+        "1M": "1mo",
+        "3M": "3mo",
+        "1Y": "1y",
+        "5Y": "5y",
+      };
+
+      const yahooPeriod = periodMap[period] || "1mo";
+
+      const stocksData = await Promise.all(
+        symbols.map(async (symbol) => {
+          try {
+            const [quote, history] = await Promise.all([
+              YahooFinanceAPI.quoteSummary(symbol, { modules: ["price"] }) as Promise<any>,
+              YahooFinanceAPI.chart(symbol, {
+                period1: new Date(Date.now() - getPeriodMilliseconds(yahooPeriod)),
+                period2: new Date(),
+                interval: getIntervalForPeriod(yahooPeriod),
+              }) as Promise<any>,
+            ]);
+
+            const priceData = quote?.price || {};
+            const historicalData = (history?.quotes || []).map((q: any) => ({
+              date: new Date(q.date).toISOString().split("T")[0],
+              close: q.close || 0,
+            }));
+
+            return {
+              symbol: priceData.symbol || symbol,
+              currentPrice: priceData.regularMarketPrice,
+              priceChange: priceData.regularMarketChange,
+              priceChangePercent: priceData.regularMarketChangePercent,
+              history: historicalData,
+            };
+          } catch (error) {
+            console.error(`Error fetching data for ${symbol}:`, error);
+            return null;
+          }
+        })
+      );
+
+      const validStocks = stocksData.filter(Boolean);
+
+      if (validStocks.length === 0) {
+        return res.status(404).json({ error: "No valid stock data found" });
+      }
+
+      res.json({
+        stocks: validStocks,
+        period,
+      });
+    } catch (error: any) {
+      console.error("Error fetching comparison data:", error);
+      res.status(500).json({ 
+        error: "Failed to fetch comparison data",
+        details: error.message 
+      });
+    }
+  });
+
   app.get("/api/stock/:symbol", async (req, res) => {
     try {
       const symbol = req.params.symbol.toUpperCase();

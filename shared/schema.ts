@@ -27,6 +27,24 @@ export const stockDataResponseSchema = z.object({
   history: z.array(historicalDataPointSchema),
 });
 
+export const compareStockDataSchema = z.object({
+  symbol: z.string(),
+  currentPrice: z.number().optional(),
+  priceChange: z.number().optional(),
+  priceChangePercent: z.number().optional(),
+  history: z.array(z.object({
+    date: z.string(),
+    close: z.number(),
+  })),
+});
+
+export const compareResponseSchema = z.object({
+  stocks: z.array(compareStockDataSchema),
+  period: z.string(),
+});
+
 export type StockQuote = z.infer<typeof stockQuoteSchema>;
 export type HistoricalDataPoint = z.infer<typeof historicalDataPointSchema>;
 export type StockDataResponse = z.infer<typeof stockDataResponseSchema>;
+export type CompareStockData = z.infer<typeof compareStockDataSchema>;
+export type CompareResponse = z.infer<typeof compareResponseSchema>;

@@ -1,18 +1,32 @@
-import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+export const stockQuoteSchema = z.object({
+  symbol: z.string(),
+  regularMarketPrice: z.number().optional(),
+  regularMarketChange: z.number().optional(),
+  regularMarketChangePercent: z.number().optional(),
+  marketCap: z.number().optional(),
+  fiftyTwoWeekLow: z.number().optional(),
+  fiftyTwoWeekHigh: z.number().optional(),
+  trailingPE: z.number().optional(),
+  regularMarketVolume: z.number().optional(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const historicalDataPointSchema = z.object({
+  date: z.string(),
+  open: z.number(),
+  high: z.number(),
+  low: z.number(),
+  close: z.number(),
+  volume: z.number(),
+  adjClose: z.number(),
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type User = typeof users.$inferSelect;
+export const stockDataResponseSchema = z.object({
+  quote: stockQuoteSchema,
+  history: z.array(historicalDataPointSchema),
+});
+
+export type StockQuote = z.infer<typeof stockQuoteSchema>;
+export type HistoricalDataPoint = z.infer<typeof historicalDataPointSchema>;
+export type StockDataResponse = z.infer<typeof stockDataResponseSchema>;

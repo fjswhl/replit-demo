@@ -17,7 +17,7 @@ export default function Home() {
   const [timeRange, setTimeRange] = useState<TimeRange>("1M");
 
   const { data, isLoading, error, refetch } = useQuery<StockDataResponse>({
-    queryKey: ["/api/stock", searchedSymbol, timeRange],
+    queryKey: [`/api/stock/${searchedSymbol}`, { period: timeRange }],
     enabled: !!searchedSymbol,
   });
 

@@ -1,12 +1,12 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import yahooFinance from "yahoo-finance2";
+import YahooFinanceAPI from "yahoo-finance2";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/stock/:symbol", async (req, res) => {
     try {
       const symbol = req.params.symbol.toUpperCase();
-      const period = req.query.period as string || "1mo";
+      const period = req.query.period as string || "1M";
 
       const periodMap: { [key: string]: string } = {
         "1D": "1d",
@@ -20,8 +20,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const yahooPeriod = periodMap[period] || "1mo";
 
       const [quote, history] = await Promise.all([
-        yahooFinance.quote(symbol) as Promise<any>,
-        yahooFinance.chart(symbol, {
+        YahooFinanceAPI.quoteSummary(symbol, { modules: ["price", "summaryDetail"] }) as Promise<any>,
+        YahooFinanceAPI.chart(symbol, {
           period1: new Date(Date.now() - getPeriodMilliseconds(yahooPeriod)),
           period2: new Date(),
           interval: getIntervalForPeriod(yahooPeriod),
@@ -31,6 +31,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!quote || !history) {
         return res.status(404).json({ error: "Stock symbol not found" });
       }
+
+      const priceData = quote.price || {};
+      const summaryDetail = quote.summaryDetail || {};
 
       const historicalData = (history.quotes || []).map((q: any) => ({
         date: new Date(q.date).toISOString().split("T")[0],
@@ -44,15 +47,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const response = {
         quote: {
-          symbol: quote.symbol,
-          regularMarketPrice: quote.regularMarketPrice,
-          regularMarketChange: quote.regularMarketChange,
-          regularMarketChangePercent: quote.regularMarketChangePercent,
-          marketCap: quote.marketCap,
-          fiftyTwoWeekLow: quote.fiftyTwoWeekLow,
-          fiftyTwoWeekHigh: quote.fiftyTwoWeekHigh,
-          trailingPE: quote.trailingPE,
-          regularMarketVolume: quote.regularMarketVolume,
+          symbol: priceData.symbol || symbol,
+          regularMarketPrice: priceData.regularMarketPrice,
+          regularMarketChange: priceData.regularMarketChange,
+          regularMarketChangePercent: priceData.regularMarketChangePercent,
+          marketCap: priceData.marketCap,
+          fiftyTwoWeekLow: summaryDetail.fiftyTwoWeekLow,
+          fiftyTwoWeekHigh: summaryDetail.fiftyTwoWeekHigh,
+          trailingPE: summaryDetail.trailingPE,
+          regularMarketVolume: priceData.regularMarketVolume,
         },
         history: historicalData,
       };
